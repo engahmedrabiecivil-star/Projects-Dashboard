@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alex U-Section Live Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+</head>
+<body>
+<style>
+html,body{margin:0;background:#060c18}body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif}
+.usd{font-family:inherit!important;min-height:100vh}
+.dash-skeleton{opacity:.35}
+.usd-live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+.usd-live i{width:8px;height:8px;border-radius:50%;background:var(--c-ok);box-shadow:0 0 8px var(--c-ok)}
+@media (prefers-reduced-motion:no-preference){.usd-live i{animation:usdp 1.6s infinite}}@keyframes usdp{50%{opacity:.3}}
+.usd{--acc:#19e6a5;--bg:#060c18;--bg2:#0b1426;--panel:#0f1a2f;--line:rgba(130,170,255,.16);--fg:#eaf0ff;--mut:#8b9cc0;--c-ok:#3ee38c;--c-wait:#ffd43b;--c-ns:#26324a;--c-na:#f4b183;--glow:0 0 18px color-mix(in srgb,var(--acc) 35%,transparent);
+  direction:rtl;font-family:var(--font-anthropic-sans);color:var(--fg);background:radial-gradient(1200px 500px at 80% -10%,color-mix(in srgb,var(--acc) 14%,transparent),transparent 60%),linear-gradient(180deg,var(--bg),var(--bg2));padding:18px clamp(10px,2.5vw,28px) 28px;min-height:100%;box-sizing:border-box}
+.usd.day{--bg:#f3f6fb;--bg2:#e9eef7;--panel:#ffffff;--line:rgba(30,50,90,.12);--fg:#13203a;--mut:#5d6b86;--c-ns:#dfe5ef;--c-ok:#22b866;--c-wait:#f2c200;--glow:0 4px 18px rgba(20,40,90,.08)}
+.usd.acc-royal{--acc:#5b8cff}.usd.acc-amber{--acc:#ffb547}.usd.acc-rose{--acc:#ff5c93}.usd.acc-cyan{--acc:#22d3ee}
+.usd *{box-sizing:border-box}
+.usd-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.usd-brand{display:flex;align-items:center;gap:10px}
+.usd-logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 40%,#000));box-shadow:var(--glow);display:grid;place-items:center;color:#04110b;font-weight:700;font-size:15px;direction:ltr}
+.usd h1{margin:0;font-size:clamp(18px,2.4vw,26px);letter-spacing:.5px;direction:ltr;text-align:right}
+.usd h1 span{color:var(--acc)}
+.usd-sub{color:var(--mut);font-size:12.5px;margin-top:2px}
+.usd-ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.usd-seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.usd-seg button{all:unset;cursor:pointer;padding:5px 12px;border-radius:999px;font-size:12.5px;color:var(--mut)}
+.usd-seg button[aria-pressed="true"]{background:var(--acc);color:#04110b;font-weight:600}
+.usd-dots{display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 9px}
+.usd-dots button{all:unset;cursor:pointer;width:16px;height:16px;border-radius:50%;outline:2px solid transparent;outline-offset:2px}
+.usd-dots button[aria-pressed="true"]{outline-color:var(--fg)}
+.usd button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.usd .dash-select{background-color:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;min-height:32px;font-size:13px}
+.usd-lead{margin:12px 0 16px;font-size:15px;line-height:1.7}
+.usd-lead b{color:var(--acc);font-variant-numeric:tabular-nums}
+.usd-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+.usd-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--glow);position:relative;overflow:hidden}
+.usd-card::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--k,var(--acc)),transparent);opacity:.9}
+.usd-k-lab{color:var(--mut);font-size:12.5px;display:flex;align-items:center;gap:6px}
+.usd-k-lab i{width:9px;height:9px;border-radius:3px;background:var(--k);display:inline-block}
+.usd-k-val{font-size:30px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;direction:ltr;text-align:right;min-height:36px}
+.usd-k-note{color:var(--mut);font-size:11.5px;margin-top:2px}
+.usd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-bottom:12px}
+.usd-wide{grid-column:1/-1}
+.usd h2{margin:0 0 10px;font-size:14.5px;display:flex;align-items:center;gap:8px}
+.usd h2::before{content:"";width:4px;height:15px;border-radius:2px;background:var(--acc);box-shadow:var(--glow)}
+.usd-chart{position:relative;min-height:200px}
+.usd-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin-top:6px}
+.usd-legend span{display:inline-flex;align-items:center;gap:5px}
+.usd-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.usd-tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover,var(--panel));color:var(--fg);border:1px solid var(--line);box-shadow:var(--cds-shadow-popover,0 6px 20px rgba(0,0,0,.35));border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.55;max-width:260px;z-index:5;direction:rtl}
+.usd-tip b{color:var(--acc)}
+.usd-sec{display:grid;gap:10px}
+.usd-sec-row{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 52px;gap:10px;align-items:center;font-size:12.5px}
+.usd-bar{height:12px;border-radius:999px;background:var(--c-ns);overflow:hidden;display:flex;direction:ltr}
+.usd-bar i{display:block;height:100%}
+.usd-sec-row b{font-variant-numeric:tabular-nums;direction:ltr;text-align:left}
+.usd-sec-row.sel{color:var(--acc);font-weight:600}
+.usd-tbl-wrap{overflow:auto;max-height:420px;border-radius:10px}
+.usd table{width:100%;border-collapse:collapse;font-size:12.5px}
+.usd th{position:sticky;top:0;background:var(--panel);color:var(--mut);font-weight:600;text-align:right;padding:8px;border-bottom:1px solid var(--line)}
+.usd td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.usd td.num{font-variant-numeric:tabular-nums;direction:ltr;text-align:left;white-space:nowrap}
+.usd td.st{direction:ltr;text-align:right;white-space:nowrap;color:var(--mut)}
+.usd .pill{display:inline-block;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--fg)}
+.usd svg text{fill:var(--mut);font-size:11px}
+.usd-err{color:var(--mut);font-size:13px;padding:20px 0}
+.usd-foot{color:var(--mut);font-size:11.5px;margin-top:6px}
+@media (prefers-reduced-motion:no-preference){.usd-bar i{transition:width .8s ease}}
+</style>
+
+<div class="usd" id="usd">
+  <div class="usd-top">
+    <div class="usd-brand">
+      <div class="usd-logo">HAC</div>
+      <div>
+        <h1>ALEX U-SECTION <span>·</span> LIVE DASHBOARD</h1>
+        <div class="usd-sub">متابعة طلبات الاستلام (IR) – <bdi dir="ltr">Blocks 1–26</bdi> – من <bdi dir="ltr">St 8+500</bdi> إلى <bdi dir="ltr">St 9+500</bdi> – حالة <span data-draw="rdate">—</span></div>
+      </div>
+    </div>
+    <div class="usd-ctrls">
+      <span class="usd-live"><i></i>LIVE · يتحدّث تلقائيًا</span>
+      <select class="dash-select" id="sec-filter" data-draw="secsel" aria-label="فلتر المرحلة" data-source="bySection"></select>
+      <div class="usd-seg" role="group" aria-label="الوضع">
+        <button type="button" data-mode="night" aria-pressed="true">🌙 Night</button>
+        <button type="button" data-mode="day" aria-pressed="false">☀️ Day</button>
+      </div>
+      <div class="usd-dots" role="group" aria-label="اللون">
+        <button type="button" data-acc="emerald" aria-label="Emerald" aria-pressed="true" style="background:#19e6a5"></button>
+        <button type="button" data-acc="royal" aria-label="Royal Blue" aria-pressed="false" style="background:#5b8cff"></button>
+        <button type="button" data-acc="cyan" aria-label="Cyan" aria-pressed="false" style="background:#22d3ee"></button>
+        <button type="button" data-acc="amber" aria-label="Amber" aria-pressed="false" style="background:#ffb547"></button>
+        <button type="button" data-acc="rose" aria-label="Rose" aria-pressed="false" style="background:#ff5c93"></button>
+      </div>
+    </div>
+  </div>
+
+  <p class="usd-lead" id="lead">اتسلّم <b data-draw="lead-pct" data-source="kpi" data-field="pct" data-row="0" class="dash-skeleton">—</b>% من الخانات المطلوبة (نشاط × بلوك)، و<b data-draw="lead-wait" data-source="kpi" data-field="waiting" data-row="0" class="dash-skeleton">—</b> طلب لسه منتظر رد الاستشاري.</p>
+
+  <div class="usd-kpis" id="kpis">
+    <div class="usd-card" id="kpi-pct" data-embeddable style="--k:var(--acc)">
+      <div class="usd-k-lab"><i></i>نسبة الإنجاز</div>
+      <div class="usd-k-val"><span data-draw="k-pct" data-source="kpi" data-field="pct" data-row="0" class="dash-skeleton">—</span>%</div>
+      <div class="usd-k-note">المُسلّم ÷ الخانات المطلوبة</div>
+    </div>
+    <div class="usd-card" id="kpi-ok" style="--k:var(--c-ok)">
+      <div class="usd-k-lab"><i></i>اتسلّم (CLOSED)</div>
+      <div class="usd-k-val" data-draw="k-ok" data-source="kpi" data-field="delivered" data-row="0">—</div>
+      <div class="usd-k-note">خانة نشاط × بلوك</div>
+    </div>
+    <div class="usd-card" id="kpi-wait" style="--k:var(--c-wait)">
+      <div class="usd-k-lab"><i></i>منتظر (WAITING)</div>
+      <div class="usd-k-val" data-draw="k-wait" data-source="kpi" data-field="waiting" data-row="0">—</div>
+      <div class="usd-k-note">IR مقدَّم ولسه مارجعش</div>
+    </div>
+    <div class="usd-card" id="kpi-ns" style="--k:var(--mut)">
+      <div class="usd-k-lab"><i></i>لم يبدأ</div>
+      <div class="usd-k-val" data-draw="k-ns" data-source="kpi" data-field="not_started" data-row="0">—</div>
+      <div class="usd-k-note">مفيش IR لسه</div>
+    </div>
+    <div class="usd-card" id="kpi-na" style="--k:var(--c-na)">
+      <div class="usd-k-lab"><i></i>لا ينطبق (N/A)</div>
+      <div class="usd-k-val" data-draw="k-na" data-source="kpi" data-field="na" data-row="0">—</div>
+      <div class="usd-k-note">مستبعد من نسبة الإنجاز</div>
+    </div>
+  </div>
+
+  <div class="usd-grid">
+    <div class="usd-card" id="gauge-card" data-embeddable>
+      <h2>عدّاد الإنجاز</h2>
+      <div class="usd-chart" data-draw="gauge" data-source="kpi" style="min-height:190px"></div>
+    </div>
+    <div class="usd-card" id="donut-card" data-embeddable>
+      <h2>توزيع الحالات</h2>
+      <div class="usd-chart" data-draw="donut" data-source="kpi" style="min-height:190px"></div>
+      <div class="usd-legend"><span><i style="background:var(--c-ok)"></i>اتسلّم</span><span><i style="background:var(--c-wait)"></i>منتظر</span><span><i style="background:var(--c-ns);outline:1px solid var(--line)"></i>لم يبدأ</span><span><i style="background:var(--c-na)"></i>لا ينطبق</span></div>
+    </div>
+    <div class="usd-card" id="sections-card" data-embeddable>
+      <h2>الإنجاز حسب المرحلة</h2>
+      <div class="usd-sec" data-draw="sections" data-source="bySection" style="min-height:190px"></div>
+    </div>
+  </div>
+
+  <div class="usd-grid">
+    <div class="usd-card usd-wide" id="blocks-card" data-embeddable>
+      <h2>نسبة الإنجاز لكل بلوك</h2>
+      <div class="usd-chart" data-draw="blocks" data-source="byBlock" style="min-height:240px"></div>
+    </div>
+  </div>
+
+  <div class="usd-grid">
+    <div class="usd-card usd-wide" id="heat-card" data-embeddable>
+      <h2>خريطة الحالة: النشاط × البلوك</h2>
+      <div class="usd-chart" data-draw="heat" data-source="ir" style="min-height:300px"></div>
+      <div class="usd-legend"><span><i style="background:var(--c-ok)"></i>اتسلّم</span><span><i style="background:var(--c-wait)"></i>منتظر</span><span><i style="background:var(--c-ns);outline:1px solid var(--line)"></i>لم يبدأ</span><span><i style="background:var(--c-na)"></i>لا ينطبق</span><span>• في أنشطة الفواصل (76–81) العمود = الفاصل بدل البلوك</span></div>
+    </div>
+  </div>
+
+  <div class="usd-grid">
+    <div class="usd-card usd-wide" id="front-card" data-embeddable>
+      <h2>الخطوة الجاية في كل بلوك</h2>
+      <div class="usd-tbl-wrap">
+        <table data-source="front" data-row-key="block" aria-label="آخر نشاط اتسلّم والنشاط الجاي لكل بلوك">
+          <thead><tr><th data-field="block">بلوك</th><th data-field="station">المحطة</th><th data-field="last_done">آخر نشاط اتسلّم</th><th data-field="next_step">النشاط الجاي</th><th data-field="pct">الإنجاز %</th></tr></thead>
+          <tbody data-draw="front"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="usd-foot">المصدر: U-Section Follow-up – IR Status (<span data-draw="rdate">—</span>). الخانة الخضرا = اتسلّم، الصفرا = منتظر، البيضا = لم يبدأ، N/A = لا ينطبق.</div>
+</div>
+
+<script>
+// Small runtime: loads data.json, re-reads it every 5 minutes, and redraws when it changes.
+window.dash=(function(){
+  let RAW=null, META={}, status='loading'; const calcs={}, draws={}, cache={}; let params={section:''};
+  function data(id){ if(id==='ir') return {status, data: RAW||[]}; const c=calcs[id]; if(!c) return {status:'missing',data:[]};
+    if(status!=='ok') return {status, data:null}; if(!(id in cache)) cache[id]=c.fn(...c.inputs.map(i=>data(i).data)); return {status:'ok', data:cache[id]}; }
+  function run(){ for(const k in cache) delete cache[k];
+    for(const n in draws) document.querySelectorAll('[data-draw="'+n+'"]').forEach(el=>{ try{ draws[n](el); }catch(e){ console.error(n,e); } }); }
+  async function load(){ try{ const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error(r.status);
+      const j=await r.json(); const changed=j.generated_at!==META.generated_at; META=j; RAW=j.rows; status='ok'; if(changed) run();
+    }catch(e){ if(!RAW){ status='error'; run(); } } }
+  let rt; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(run,150); });
+  return {calc:(id,o)=>{calcs[id]=o}, data, draw:(n,fn)=>{draws[n]=fn}, params:()=>({...params}),
+    setParams:p=>{ Object.assign(params,p); run(); }, meta:()=>META,
+    start(){ run(); load(); setInterval(load, 5*60*1000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); }); }};
+})();
+</script>
+<script>
+const ST = {ok:'Delivered', wait:'Waiting', ns:'Not started', na:'N/A'};
+window.USD = {ST,
+  color:{'Delivered':'var(--c-ok)','Waiting':'var(--c-wait)','Not started':'var(--c-ns)','N/A':'var(--c-na)'},
+  label:{'Delivered':'اتسلّم','Waiting':'منتظر','Not started':'لم يبدأ','N/A':'لا ينطبق'},
+  motion: typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: no-preference)').matches,
+  tip(el){ let t=el.querySelector(':scope > .usd-tip'); if(!t){t=document.createElement('div');t.className='usd-tip';t.hidden=true;el.appendChild(t);} return t; },
+  place(el,t,ev){ const r=el.getBoundingClientRect(); let x=ev.clientX-r.left+12, y=ev.clientY-r.top+12; const w=t.offsetWidth||200; if(x+w>r.width) x=Math.max(0,ev.clientX-r.left-w-12); t.style.left=x+'px'; t.style.top=y+'px'; },
+  line(t,parts){ t.replaceChildren(...parts.map(([b,s])=>{const d=document.createElement('div'); if(b){const bb=document.createElement('b');bb.textContent=b;d.appendChild(bb); if(s) d.append(' '+s);} else d.textContent=s; return d;})); }
+};
+</script>
+
+<script>
+dash.calc('kpi', {inputs:['ir'], title:'ملخص الحالات', description:'عدد خانات (نشاط × بلوك) لكل حالة في المرحلة المختارة؛ نسبة الإنجاز = اتسلّم ÷ (الكل − لا ينطبق).',
+  fn:(ir) => { const s = dash.params().section || ''; const r = ir.filter(x => !s || x.section === s);
+    const c = k => r.filter(x => x.status === k).length;
+    const delivered=c('Delivered'), waiting=c('Waiting'), not_started=c('Not started'), na=c('N/A'), applicable=r.length-na;
+    return [{delivered, waiting, not_started, na, applicable, total:r.length, pct: applicable ? Math.round(delivered/applicable*1000)/10 : 0}]; }});
+
+dash.calc('bySection', {inputs:['ir'], title:'الإنجاز حسب المرحلة', description:'لكل مرحلة: عدد الخانات لكل حالة، والنسبة = اتسلّم ÷ (الكل − لا ينطبق).',
+  fn:(ir) => { const order=[]; const m=new Map();
+    for (const x of ir){ if(!m.has(x.section)){m.set(x.section,{section:x.section,delivered:0,waiting:0,not_started:0,na:0,acts:new Set()});order.push(x.section);}
+      const o=m.get(x.section); o.acts.add(x.act); if(x.status==='Delivered')o.delivered++; else if(x.status==='Waiting')o.waiting++; else if(x.status==='N/A')o.na++; else o.not_started++; }
+    return order.map(k=>{const o=m.get(k); const ap=o.delivered+o.waiting+o.not_started; return {section:o.section,activities:o.acts.size,delivered:o.delivered,waiting:o.waiting,not_started:o.not_started,na:o.na,pct:ap?Math.round(o.delivered/ap*1000)/10:0};}); }});
+
+dash.calc('byBlock', {inputs:['ir'], title:'الإنجاز لكل بلوك', description:'لكل بلوك (1–26) في المرحلة المختارة (بدون أنشطة الفواصل 76–81 لما مفيش فلتر لأنها بالفاصل مش بالبلوك): عدد الخانات لكل حالة، والنسبة = اتسلّم ÷ (الكل − لا ينطبق).',
+  fn:(ir) => { const s = dash.params().section || ''; const out=[];
+    for (let b=1;b<=26;b++){ const r=ir.filter(x=>x.block===b && (s ? x.section===s : !(x.act>=76&&x.act<=81))); if(!r.length) continue;
+      const c=k=>r.filter(x=>x.status===k).length; const d=c('Delivered'),w=c('Waiting'),n=c('Not started'),na=c('N/A'),ap=r.length-na;
+      out.push({block:b,label:'B'+b,station:r[0].station,length_m:r[0].length_m,delivered:d,waiting:w,not_started:n,na,pct:ap?Math.round(d/ap*1000)/10:0}); }
+    return out; }});
+
+dash.calc('front', {inputs:['ir'], title:'الخطوة الجاية لكل بلوك', description:'لكل بلوك: أول نشاط لسه ما اتسلّمش بالترتيب، وآخر نشاط اتسلّم قبله (بدون أنشطة الفواصل 76–81 لما مفيش فلتر).',
+  fn:(ir) => { const s = dash.params().section || ''; const out=[];
+    for (let b=1;b<=26;b++){ const r=ir.filter(x=>x.block===b && (s ? x.section===s : !(x.act>=76&&x.act<=81))).sort((a,c)=>a.act-c.act); if(!r.length) continue;
+      const done=r.filter(x=>x.status==='Delivered'); const nxt=r.find(x=>x.status==='Not started'||x.status==='Waiting');
+      const before=done.filter(x=>!nxt||x.act<nxt.act); const last=before.length?before[before.length-1]:null;
+      const ap=r.filter(x=>x.status!=='N/A').length;
+      out.push({block:b, station:r[0].station, last_done: last? last.act+' – '+last.activity : '—',
+        next_step: nxt ? nxt.act+' – '+nxt.activity+(nxt.status==='Waiting'?' (منتظر)':'') : 'كل البنود اتسلّمت', pct: ap?Math.round(done.length/ap*1000)/10:0}); }
+    return out; }});
+</script>
+
+<script>
+// Theme: night/day + accent colour (per-viewer, kept in this browser)
+(function(){
+  const root=document.getElementById('usd'); if(!root) return;
+  const accs=['emerald','royal','cyan','amber','rose'];
+  function apply(mode,acc){
+    root.classList.toggle('day', mode==='day');
+    accs.forEach(a=>root.classList.toggle('acc-'+a, a===acc && a!=='emerald'));
+    root.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.mode===mode)));
+    root.querySelectorAll('[data-acc]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.acc===acc)));
+    try{ localStorage.setItem('usd-theme', JSON.stringify({mode,acc})); }catch(e){}
+  }
+  let st={mode:'night',acc:'emerald'};
+  try{ const v=JSON.parse(localStorage.getItem('usd-theme')||'null'); if(v&&v.mode&&v.acc) st=v; }catch(e){}
+  apply(st.mode,st.acc);
+  root.addEventListener('click',e=>{
+    const m=e.target.closest('[data-mode]'), a=e.target.closest('[data-acc]');
+    if(m){ st.mode=m.dataset.mode; apply(st.mode,st.acc); }
+    if(a){ st.acc=a.dataset.acc; apply(st.mode,st.acc); }
+  });
+})();
+</script>
+
+<script>
+const U = window.USD;
+function kv(name, field){
+  dash.draw(name, el => { const k=dash.data('kpi'); el.classList.toggle('dash-skeleton', k.status==='loading');
+    el.textContent = k.status==='ok' && k.data[0] ? String(k.data[0][field]) : '—'; });
+}
+kv('lead-pct','pct'); kv('lead-wait','waiting'); kv('k-pct','pct'); kv('k-ok','delivered'); kv('k-wait','waiting'); kv('k-ns','not_started'); kv('k-na','na');
+
+dash.draw('secsel', sel => {
+  const g=dash.data('bySection'); const cur=dash.params().section||'';
+  sel.replaceChildren(new Option('كل المراحل',''), ...(g.status==='ok'?g.data:[]).map(r=>new Option(r.section, r.section)));
+  sel.value=cur;
+  sel.onchange=()=>dash.setParams({section: sel.value||''});
+});
+
+dash.draw('gauge', el => {
+  const k=dash.data('kpi'); el.replaceChildren();
+  if(k.status!=='ok'||!k.data[0]){ el.textContent = k.status==='error'?'تعذّر تحميل البيانات':'—'; return; }
+  const p=k.data[0].pct, W=Math.max(220,el.clientWidth), H=180, R=Math.min(W/2-16,140);
+  const svg=d3.select(el).append('svg').attr('width',W).attr('height',H).attr('role','img').attr('aria-label','عدّاد نسبة الإنجاز '+p+'%');
+  const g=svg.append('g').attr('transform',`translate(${W/2},${H-18})`);
+  const arc=d3.arc().innerRadius(R*0.74).outerRadius(R).cornerRadius(6);
+  const a0=-Math.PI/2, a1=a0+Math.PI*p/100;
+  g.append('path').attr('d',arc({startAngle:a0,endAngle:Math.PI/2})).style('fill','var(--c-ns)');
+  const fg=g.append('path').style('fill','var(--acc)').style('filter','drop-shadow(0 0 8px var(--acc))');
+  if(U.motion && !el._played){ el._played=true; fg.transition().duration(1000).attrTween('d',()=>t=>arc({startAngle:a0,endAngle:a0+(a1-a0)*t})); } else fg.attr('d',arc({startAngle:a0,endAngle:a1}));
+  for(let i=0;i<=10;i++){ const a=a0+Math.PI*i/10-Math.PI/2; g.append('line').attr('x1',Math.cos(a)*(R+3)).attr('y1',Math.sin(a)*(R+3)).attr('x2',Math.cos(a)*(R+(i%5?7:11))).attr('y2',Math.sin(a)*(R+(i%5?7:11))).style('stroke','var(--mut)').style('opacity',.6); }
+  g.append('text').attr('text-anchor','middle').attr('y',-12).style('font-size','34px').style('font-weight','700').style('fill','var(--fg)').text(p+'%');
+  g.append('text').attr('text-anchor','middle').attr('y',10).text(k.data[0].delivered+' من '+k.data[0].applicable+' خانة');
+});
+
+dash.draw('donut', el => {
+  const k=dash.data('kpi'); el.replaceChildren();
+  if(k.status!=='ok'||!k.data[0]){ el.textContent = k.status==='error'?'تعذّر تحميل البيانات':'—'; return; }
+  const r0=k.data[0]; const parts=[['Delivered',r0.delivered],['Waiting',r0.waiting],['Not started',r0.not_started],['N/A',r0.na]].filter(d=>d[1]>0);
+  const W=Math.max(220,el.clientWidth), H=190, R=Math.min(H/2-6,W/2-6);
+  const svg=d3.select(el).append('svg').attr('width',W).attr('height',H).attr('role','img').attr('aria-label','توزيع الحالات: اتسلّم '+r0.delivered+'، منتظر '+r0.waiting+'، لم يبدأ '+r0.not_started+'، لا ينطبق '+r0.na);
+  const g=svg.append('g').attr('transform',`translate(${W/2},${H/2})`);
+  const pie=d3.pie().value(d=>d[1]).sort(null).padAngle(0.015); const arc=d3.arc().innerRadius(R*0.62).outerRadius(R).cornerRadius(4);
+  const tip=U.tip(el);
+  g.selectAll('path').data(pie(parts)).join('path').attr('d',arc).style('fill',d=>U.color[d.data[0]]).style('stroke','var(--panel)')
+    .on('mousemove',(ev,d)=>{ U.line(tip,[[U.label[d.data[0]],''],['',d.data[1]+' خانة ('+Math.round(d.data[1]/r0.total*1000)/10+'%)']]); tip.hidden=false; U.place(el,tip,ev); })
+    .on('mouseleave',()=>{tip.hidden=true;});
+  g.append('text').attr('text-anchor','middle').attr('y',2).style('font-size','24px').style('font-weight','700').style('fill','var(--fg)').text(r0.total);
+  g.append('text').attr('text-anchor','middle').attr('y',20).text('إجمالي الخانات');
+});
+
+dash.draw('sections', el => {
+  const g=dash.data('bySection'); el.replaceChildren();
+  if(g.status!=='ok'){ el.textContent = g.status==='error'?'تعذّر تحميل البيانات':'—'; return; }
+  const cur=dash.params().section||'';
+  for(const r of g.data){
+    const row=document.createElement('div'); row.className='usd-sec-row'+(cur===r.section?' sel':'');
+    const n=document.createElement('div'); n.textContent=r.section+' ('+r.activities+')';
+    const bar=document.createElement('div'); bar.className='usd-bar'; const tot=r.delivered+r.waiting+r.not_started+r.na||1;
+    for(const [k,v] of [['Delivered',r.delivered],['Waiting',r.waiting],['N/A',r.na]]){ const i=document.createElement('i'); i.style.width=(v/tot*100)+'%'; i.style.background=U.color[k]; bar.appendChild(i); }
+    const p=document.createElement('b'); const ps=document.createElement('span'); ps.textContent=String(r.pct); ps.dataset.source='bySection'; ps.dataset.field='pct'; ps.dataset.where='section='+encodeURIComponent(r.section); p.append(ps,'%');
+    row.append(n,bar,p); el.appendChild(row);
+  }
+});
+
+dash.draw('blocks', el => {
+  const g=dash.data('byBlock'); el.replaceChildren();
+  if(g.status!=='ok'){ el.textContent = g.status==='error'?'تعذّر تحميل البيانات':'—'; return; }
+  const data=g.data, W=Math.max(300,el.clientWidth), H=240, m={t:22,r:10,b:30,l:34};
+  const svg=d3.select(el).append('svg').attr('width',W).attr('height',H).attr('role','img').attr('aria-label','نسبة الإنجاز لكل بلوك من 1 إلى 26').style('direction','ltr');
+  const x=d3.scaleBand().domain(data.map(d=>d.label)).range([m.l,W-m.r]).padding(0.25);
+  const y=d3.scaleLinear().domain([0,100]).range([H-m.b,m.t]);
+  svg.append('g').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W-m.l-m.r)).tickFormat(d=>d+'%')).call(a=>{a.select('.domain').remove(); a.selectAll('line').style('stroke','var(--line)');});
+  const step=x.bandwidth()<16?(x.bandwidth()<9?5:2):1;
+  svg.append('g').attr('transform',`translate(0,${H-m.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickValues(data.filter((d,i)=>i%step===0).map(d=>d.label))).call(a=>a.select('.domain').style('stroke','var(--line)'));
+  const tip=U.tip(el);
+  const bars=svg.append('g').selectAll('rect').data(data).join('rect').attr('x',d=>x(d.label)).attr('width',x.bandwidth()).attr('rx',Math.min(5,x.bandwidth()/3))
+    .style('fill','var(--acc)').style('filter','drop-shadow(0 0 6px color-mix(in srgb,var(--acc) 55%,transparent))')
+    .on('mousemove',(ev,d)=>{ U.line(tip,[['Block '+d.block,'('+d.length_m+' m)'],['','St '+d.station],['',d.pct+'% – اتسلّم '+d.delivered+' / '+(d.delivered+d.waiting+d.not_started)],['', d.waiting?('منتظر: '+d.waiting):'']]); tip.hidden=false; U.place(el,tip,ev); })
+    .on('mouseleave',()=>{tip.hidden=true;});
+  if(U.motion && !el._played){ el._played=true; bars.attr('y',y(0)).attr('height',0).transition().duration(800).delay((d,i)=>i*20).attr('y',d=>y(d.pct)).attr('height',d=>y(0)-y(d.pct)); }
+  else bars.attr('y',d=>y(d.pct)).attr('height',d=>y(0)-y(d.pct));
+  if(x.bandwidth()>=22) svg.append('g').selectAll('text').data(data).join('text').attr('x',d=>x(d.label)+x.bandwidth()/2).attr('y',d=>y(d.pct)-5).attr('text-anchor','middle').style('font-size','10px').style('fill','var(--fg)').text(d=>Math.round(d.pct));
+});
+
+dash.draw('heat', el => {
+  const g=dash.data('ir'); el.replaceChildren();
+  if(g.status!=='ok'){ el.textContent = g.status==='error'?'تعذّر تحميل البيانات':'—'; return; }
+  const s=dash.params().section||''; const rows=g.data.filter(x=>!s||x.section===s);
+  const acts=[...new Map(rows.map(r=>[r.act,r])).values()].sort((a,b)=>a.act-b.act);
+  const W=Math.max(320,el.clientWidth), L=34, top=22, cw=(W-L-4)/26, ch=Math.max(9,Math.min(16,cw*0.55)), secH=20;
+  let yy=top; const pos=new Map(); const heads=[]; let prev=null;
+  for(const a of acts){ if(a.section!==prev){ heads.push({y:yy,t:a.section}); yy+=secH; prev=a.section; } pos.set(a.act,yy); yy+=ch+1; }
+  const H=yy+4;
+  const svg=d3.select(el).append('svg').attr('width',W).attr('height',H).attr('role','img').attr('aria-label','خريطة حالة كل نشاط في كل بلوك').style('direction','ltr');
+  const bstep=cw<14?5:(cw<22?2:1);
+  for(let b=1;b<=26;b++) if((b-1)%bstep===0||b===26) svg.append('text').attr('x',L+(b-0.5)*cw).attr('y',14).attr('text-anchor','middle').text(b);
+  svg.selectAll('text.h').data(heads).join('text').attr('class','h').attr('x',W-4).attr('y',d=>d.y+14).attr('text-anchor','start').style('direction','rtl').style('fill','var(--acc)').style('font-weight','600').style('font-size','12px').text(d=>d.t);
+  svg.selectAll('text.a').data(acts).join('text').attr('class','a').attr('x',L-4).attr('y',d=>pos.get(d.act)+ch-2).attr('text-anchor','end').style('font-size',Math.min(10,ch)+'px').text(d=>d.act);
+  const tip=U.tip(el);
+  svg.append('g').selectAll('rect').data(rows).join('rect').attr('x',d=>L+(d.block-1)*cw+0.5).attr('y',d=>pos.get(d.act)).attr('width',Math.max(1,cw-1)).attr('height',ch).attr('rx',2)
+    .style('fill',d=>U.color[d.status]).style('opacity',d=>d.status==='Not started'?0.9:1)
+    .on('mousemove',(ev,d)=>{ U.line(tip,[[d.act+' – '+d.activity,''],['',d.location+' · St '+d.station],[U.label[d.status],d.irs?('· '+d.irs):''],['',d.note||'']]); tip.hidden=false; U.place(el,tip,ev); })
+    .on('mouseleave',()=>{tip.hidden=true;});
+});
+
+dash.draw('front', tb => {
+  const g=dash.data('front'); tb.replaceChildren();
+  if(g.status!=='ok'){ const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=5; td.textContent=g.status==='error'?'تعذّر تحميل البيانات':'—'; tr.appendChild(td); tb.appendChild(tr); return; }
+  for(const r of g.data){ const tr=document.createElement('tr');
+    const c=(t,cls)=>{const td=document.createElement('td'); if(cls) td.className=cls; td.textContent=t; tr.appendChild(td); return td;};
+    c(String(r.block),'num'); c(r.station,'st'); c(r.last_done); const n=c(''); const sp=document.createElement('span'); sp.className='pill'; sp.textContent=r.next_step; n.appendChild(sp); c(String(r.pct),'num');
+    tb.appendChild(tr); }
+});
+</script>
+
+<script>
+dash.draw('rdate', el => { el.textContent = dash.meta().report_date || '—'; });
+dash.start();
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Alex U-Section Live Dashboard
+
+لوحة متابعة حيّة لطلبات الاستلام (IR) في مشروع Alex U-Section: من Block 1 لـ Block 26، ومن St 8+500 لـ St 9+500.
+
+## التحديث
+
+1. ارفع ملف المتابعة الجديد (PDF) داخل فولدر `input/` باسم `U_Section_Follow_up.pdf`، واستبدل القديم.
+   من موقع GitHub: افتح فولدر `input` ثم **Add file → Upload files**، ثم **Commit changes**.
+2. الـ GitHub Action بيفرّغ الملف أوتوماتيك ويحدّث `data.json` خلال دقيقة أو اتنين.
+3. الصفحة بتعيد قراية البيانات كل ٥ دقايق، وكل ما تفتحها.
+
+## الملفات
+
+- `index.html`: صفحة الداشبورد.
+- `data.json`: البيانات (نشاط × بلوك × حالة).
+- `tools/parse_followup.py`: سكريبت تفريغ الـ PDF.
+- `.github/workflows/update-data.yml`: الـ Action اللي بيشغّل السكريبت.
+
+قراءة الألوان: الأخضر = اتسلّم (CLOSED)، الأصفر أو كلمة WAITING = منتظر، الأبيض = لم يبدأ، البرتقاني أو الأسود أو N/A = لا ينطبق.
