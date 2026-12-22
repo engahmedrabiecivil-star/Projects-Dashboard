@@ -212,7 +212,7 @@ body.present .side{display:none}body.present .app{grid-template-columns:1fr}
     </div>
 
     <section class="tab show" id="tab-overview">
-      <div class="pn" id="stagesCard"><div class="ttl">STAGE COMPLETION · EACH STAGE AGAINST ITS OWN WORK <span style="font-size:13px;color:var(--mut);letter-spacing:0;text-transform:none">(closed quality handovers only)</span></div><div class="stages" id="stages"></div></div>
+      <div class="pn" id="stagesCard"><div class="ttl">STAGE COMPLETION · EACH STAGE AGAINST ITS OWN WORK <span style="font-size:13px;color:var(--mut);letter-spacing:0;text-transform:none">(based on Closed Quality Inspections)</span></div><div class="stages" id="stages"></div></div>
       <div class="grid2">
         <div class="pn"><div class="ttl" id="donutTtl">REMAINING WORK BY STAGE</div>
           <div class="donutWrap chart"><div id="donut" style="min-height:300px"></div><div class="leg" id="donutLeg"></div></div></div>
@@ -336,7 +336,7 @@ function countUp(el,v,dec){if(!animate||reduce){el.textContent=dec?v.toFixed(1)+
 const irIds=s=>s?s.split('·').map(x=>x.trim()).filter(Boolean):[];
 function irOf(R){const all=new Set(),cl=new Set(),wt=new Set();R.forEach(r=>irIds(r.irs).forEach(i=>{all.add(i);if(r.status===ST.ok)cl.add(i);if(r.status===ST.wait)wt.add(i);}));wt.forEach(i=>cl.delete(i));return{all:all.size,cl:cl.size,wt:wt.size};}
 function drawKPIs(){const R=rows();const k=kpiOf(R);const ir=irOf(R);countUp($('#kPct'),k.pct,true);
-  $('#kPctSub').textContent='Based on closed quality handovers: '+fmt(k.ok)+' of '+fmt(k.ap)+' items'+(k.w?' · '+k.w+' waiting':'')+' · '+fmt(k.ns)+' not started';
+  $('#kPctSub').textContent='Based on Closed Quality Inspections: '+fmt(k.ok)+' of '+fmt(k.ap)+' items'+(k.w?' · '+k.w+' waiting':'')+' · '+fmt(k.ns)+' not started';
   const L=META.ir_log, useLog=L&&SRC==='live'&&!F.stage&&!F.block&&!F.side;
   if(useLog){countUp($('#kOk'),L.irs);countUp($('#kWait'),L.closed);countUp($('#kNs'),L.waiting);
     $('#kIrSub').textContent='From IR Log · '+fmt(L.entries)+' entries'+(L.last_submitted?' · last '+L.last_submitted:'');
@@ -383,14 +383,14 @@ function drawStages(){const el=$('#stages');el.replaceChildren();const R=RAW.fil
     g.append('text').attr('text-anchor','middle').attr('dy','.35em').style('font-size',d.pct>=99.95?'22px':'24px').style('font-weight',700).style('fill','var(--fg)').text((d.pct>=99.95?100:d.pct)+'%');
     const nm=document.createElement('div');nm.className='nm';nm.textContent=d.k;const ar=document.createElement('span');ar.className='ar';ar.textContent=d.ar;
     const ct=document.createElement('div');ct.className='ct';ct.textContent=fmt(d.ok)+' / '+fmt(d.ap)+' items'+(d.w?' · '+d.w+' waiting':'');card.append(nm,ar,ct);
-    card.onmousemove=ev=>showTip(ev,[[d.k,''],['','Closed (handed over) '+fmt(d.ok)+' of '+fmt(d.ap)],['','Waiting '+d.w+' · Not started '+fmt(d.ns)+' · N/A '+d.na]]);card.onmouseleave=hideTip;
+    card.onmousemove=ev=>showTip(ev,[[d.k,''],['','Closed Quality Inspections: '+fmt(d.ok)+' of '+fmt(d.ap)],['','Waiting '+d.w+' · Not started '+fmt(d.ns)+' · N/A '+d.na]]);card.onmouseleave=hideTip;
     const pick=()=>{if(d.all)F.stage='';else F.stage=F.stage===d.ar?'':d.ar;$('#fStage').value=F.stage;animate=true;drawAll();};card.onclick=pick;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}};
     el.appendChild(card);});}
 function drawRank(){const el=$('#rank');el.replaceChildren();const B=byBlock().sort((a,b)=>b.pct-a.pct||a.block-b.block).slice(0,5);
   B.forEach((d,i)=>{const r=document.createElement('div');r.className='r';const n=document.createElement('div');n.className='n';n.textContent=i+1;
     const nm=document.createElement('div');nm.textContent='BLOCK '+d.block;const sm=document.createElement('small');sm.textContent='ST '+d.station;nm.appendChild(sm);
     const bar=document.createElement('div');bar.className='bar';const f=document.createElement('i');bar.appendChild(f);const v=document.createElement('div');v.className='v';v.textContent=d.pct+'%';
-    r.append(n,nm,bar,v);r.onmousemove=ev=>showTip(ev,[['Block '+d.block,'('+d.len+' m)'],['',d.ok+' handed over of '+d.ap],['',d.w?('Waiting: '+d.w):'']]);r.onmouseleave=hideTip;el.appendChild(r);
+    r.append(n,nm,bar,v);r.onmousemove=ev=>showTip(ev,[['Block '+d.block,'('+d.len+' m)'],['',d.ok+' closed inspections of '+d.ap],['',d.w?('Waiting: '+d.w):'']]);r.onmouseleave=hideTip;el.appendChild(r);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.width=d.pct+'%';}));});
   if(!B.length){el.textContent='—';}}
 
@@ -401,7 +401,7 @@ function drawBars(){const el=$('#bars');el.replaceChildren();const D=byBlock();c
   svg.append('g').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d=>d+'%').tickSize(-(W-m.l-m.r))).call(a=>{a.select('.domain').remove();a.selectAll('line').style('stroke','var(--line)');});
   const st=x.bandwidth()<10?5:(x.bandwidth()<22?2:1);svg.append('g').attr('transform',`translate(0,${H-m.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickValues(D.map(d=>d.block).filter((b,i)=>i%st===0)).tickFormat(b=>'B'+b)).call(a=>a.select('.domain').remove());
   const bars=svg.append('g').selectAll('rect').data(D).join('rect').attr('x',d=>x(d.block)).attr('width',x.bandwidth()).attr('rx',Math.min(6,x.bandwidth()/2.5)).style('fill','url(#bg)').style('filter','drop-shadow(0 0 6px color-mix(in srgb,var(--acc) 60%,transparent))')
-    .on('mousemove',(ev,d)=>showTip(ev,[['Block '+d.block,'('+d.len+' m)'],['','ST '+d.station],['',d.pct+'% · '+d.ok+'/'+d.ap+' handed over'],['',d.w?'Waiting: '+d.w:'']])).on('mouseleave',hideTip);
+    .on('mousemove',(ev,d)=>showTip(ev,[['Block '+d.block,'('+d.len+' m)'],['','ST '+d.station],['',d.pct+'% · '+d.ok+'/'+d.ap+' closed inspections'],['',d.w?'Waiting: '+d.w:'']])).on('mouseleave',hideTip);
   bars.attr('y',y(0)).attr('height',0);T(bars,900).attr('y',d=>y(d.pct)).attr('height',d=>y(0)-y(d.pct));
   if(x.bandwidth()>=17)svg.append('g').selectAll('text').data(D).join('text').attr('x',d=>x(d.block)+x.bandwidth()/2).attr('y',d=>y(d.pct)-6).attr('text-anchor','middle').style('fill','var(--fg)').style('font-size',x.bandwidth()<24?'10.5px':'12px').style('font-weight',600).text(d=>Math.round(d.pct)+(x.bandwidth()<24?'':'%'));}
 
