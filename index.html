@@ -111,8 +111,17 @@ td.ar{font-size:13.5px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;padding:0 14px 12px;font-size:15px;color:var(--mut)}
 .legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:12px;height:12px;border-radius:3px}
 .err{color:var(--mut);padding:30px;font-size:16px}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:8px 14px 14px}
+.stg{border:1px solid var(--line);border-radius:12px;padding:10px 8px 12px;text-align:center;background:color-mix(in srgb,var(--panel2) 70%,transparent);cursor:pointer}
+.stg:hover,.stg.sel{border-color:var(--acc)}
+.stg svg{display:block;margin:0 auto}
+.stg .nm{font-size:16px;font-weight:600;letter-spacing:.5px;margin-top:4px;text-transform:uppercase}
+.stg .ar{font-size:12px;color:var(--mut);display:block}
+.stg .ct{font-size:13px;color:var(--mut);margin-top:2px}
+.stg.all{border-color:var(--acc);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 16%,transparent),transparent);box-shadow:0 0 14px color-mix(in srgb,var(--acc) 25%,transparent)}
 .up{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 85%,#fff),var(--acc))!important;color:#03110a!important;border-color:var(--acc)!important;font-size:16px!important;padding:9px 14px!important;box-shadow:0 0 16px color-mix(in srgb,var(--acc) 45%,transparent)}
 .src{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.src[hidden]{display:none}
 .src.file{border-color:var(--st-wait);color:var(--st-wait)}
 .src button{all:unset;cursor:pointer;color:var(--fg);padding:0 2px}
 .kpi .sub{grid-column:1/-1;font-size:13px;color:var(--mut);margin-top:2px}
@@ -202,6 +211,7 @@ body.present .side{display:none}body.present .app{grid-template-columns:1fr}
     </div>
 
     <section class="tab show" id="tab-overview">
+      <div class="pn" id="stagesCard"><div class="ttl">STAGE COMPLETION · EACH STAGE AGAINST ITS OWN WORK</div><div class="stages" id="stages"></div></div>
       <div class="grid2">
         <div class="pn"><div class="ttl" id="donutTtl">DELIVERED SHARE</div>
           <div class="donutWrap chart"><div id="donut" style="min-height:300px"></div><div class="leg" id="donutLeg"></div></div></div>
@@ -353,6 +363,22 @@ function drawDonut(){const el=$('#donut');el.replaceChildren();const leg=$('#don
   g.selectAll('text.p').data(pie(parts).filter(d=>d.endAngle-d.startAngle>.28)).join('text').attr('class','p').attr('transform',d=>`translate(${d3.arc().innerRadius(R0*.8).outerRadius(R0*.8).centroid(d)})`).attr('text-anchor','middle').attr('dy','.35em').style('fill','#fff').style('font-size','17px').style('font-weight',700).text(d=>Math.round(d.data.v/tot*100)+'%');
   parts.forEach(p=>{const r=document.createElement('div');const i=document.createElement('i');i.style.background=p.c;const n=document.createElement('span');n.textContent=p.k;const v=document.createElement('span');v.textContent=(p.v/tot*100).toFixed(1)+'%';r.append(i,n,v);leg.appendChild(r);});}
 
+function drawStages(){const el=$('#stages');el.replaceChildren();const R=RAW.filter(r=>(!F.block||r.block===+F.block)&&(!F.side||r.activity.includes(F.side)));
+  const order=[...new Set(RAW.map(r=>r.section))];const cards=order.map((s,i)=>({k:STAGE_EN[s]||s,ar:s,c:SEG[i%5],...kpiOf(R.filter(r=>r.section===s))})).filter(d=>d.tot);
+  cards.push({k:'OVERALL PROJECT',ar:'جميع البنود',c:null,all:true,...kpiOf(R)});
+  cards.forEach(d=>{const card=document.createElement('div');card.className='stg'+(d.all?' all':'')+(!d.all&&F.stage===d.ar?' sel':'');card.tabIndex=0;card.setAttribute('role','button');
+    const S=110,r=44,sw=10;const svg=d3.select(card).append('svg').attr('width',S).attr('height',S).attr('role','img').attr('aria-label',d.k+' '+d.pct+'%');
+    const g=svg.append('g').attr('transform',`translate(${S/2},${S/2})`);const col=d.c||accent();
+    g.append('circle').attr('r',r).style('fill','none').style('stroke','var(--off)').style('stroke-width',sw);
+    const arc=d3.arc().innerRadius(r-sw/2).outerRadius(r+sw/2).startAngle(0).cornerRadius(sw/2);
+    const fg=g.append('path').style('fill',col).style('filter',`drop-shadow(0 0 6px ${col})`);const end=2*Math.PI*d.pct/100;
+    if(animate&&!reduce)fg.transition().duration(1100).attrTween('d',()=>t=>arc.endAngle(end*t)());else fg.attr('d',arc.endAngle(end)());
+    g.append('text').attr('text-anchor','middle').attr('dy','.35em').style('font-size',d.pct>=99.95?'22px':'24px').style('font-weight',700).style('fill','var(--fg)').text((d.pct>=99.95?100:d.pct)+'%');
+    const nm=document.createElement('div');nm.className='nm';nm.textContent=d.k;const ar=document.createElement('span');ar.className='ar';ar.textContent=d.ar;
+    const ct=document.createElement('div');ct.className='ct';ct.textContent=fmt(d.ok)+' / '+fmt(d.ap)+' items'+(d.w?' · '+d.w+' waiting':'');card.append(nm,ar,ct);
+    card.onmousemove=ev=>showTip(ev,[[d.k,''],['','Delivered '+fmt(d.ok)+' of '+fmt(d.ap)],['','Waiting '+d.w+' · Not started '+fmt(d.ns)+' · N/A '+d.na]]);card.onmouseleave=hideTip;
+    const pick=()=>{if(d.all)F.stage='';else F.stage=F.stage===d.ar?'':d.ar;$('#fStage').value=F.stage;animate=true;drawAll();};card.onclick=pick;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}};
+    el.appendChild(card);});}
 function drawRank(){const el=$('#rank');el.replaceChildren();const B=byBlock().sort((a,b)=>b.pct-a.pct||a.block-b.block).slice(0,5);
   B.forEach((d,i)=>{const r=document.createElement('div');r.className='r';const n=document.createElement('div');n.className='n';n.textContent=i+1;
     const nm=document.createElement('div');nm.textContent='BLOCK '+d.block;const sm=document.createElement('small');sm.textContent='ST '+d.station;nm.appendChild(sm);
@@ -420,7 +446,7 @@ function drawHeat(){const el=$('#heat');el.replaceChildren();const R=rows({noBlo
     .style('opacity',d=>F.block&&d.block!==+F.block?.25:1)
     .on('mousemove',(ev,d)=>showTip(ev,[[d.act+' – ',d.activity],['',d.location+' · ST '+d.station],[d.status.toUpperCase(),d.irs?' · '+d.irs:''],['',d.note||'']])).on('mouseleave',hideTip);}
 
-function drawTab(){if(!RAW)return;if(tab==='overview'){drawDonut();drawRank();drawBars();drawGauge();}else if(tab==='blocks')drawStack();else if(tab==='activities')drawActs();else drawHeat();animate=false;}
+function drawTab(){if(!RAW)return;if(tab==='overview'){drawStages();drawDonut();drawRank();drawBars();drawGauge();}else if(tab==='blocks')drawStack();else if(tab==='activities')drawActs();else drawHeat();animate=false;}
 function drawAll(){if(!RAW)return;drawKPIs();drawTab();}
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(RAW){drawKPIs();drawTab();}},180);});
 
