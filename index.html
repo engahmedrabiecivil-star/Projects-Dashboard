@@ -7,6 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Cairo:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';</script>
+<script src="followup-parser.js"></script>
 <style>
 :root{--acc:#19f0a0;--acc2:#0b7bd8;--bg:#03070f;--bg2:#08111f;--panel:#0a1322;--panel2:#0d1a2e;--fg:#eaf2ff;--mut:#8394b2;--line:rgba(140,170,220,.14);
   --g1:#1fe39a;--g2:#2f6bff;--g3:#8a3dff;--g4:#ff6a3d;--g5:#ff3d9a;--st-ok:#22e39a;--st-wait:#ffd23f;--st-ns:#243149;--st-na:#ff8a5c;--off:#1b2436}
@@ -108,6 +111,15 @@ td.ar{font-size:13.5px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;padding:0 14px 12px;font-size:15px;color:var(--mut)}
 .legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:12px;height:12px;border-radius:3px}
 .err{color:var(--mut);padding:30px;font-size:16px}
+.up{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 85%,#fff),var(--acc))!important;color:#03110a!important;border-color:var(--acc)!important;font-size:16px!important;padding:9px 14px!important;box-shadow:0 0 16px color-mix(in srgb,var(--acc) 45%,transparent)}
+.src{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.src.file{border-color:var(--st-wait);color:var(--st-wait)}
+.src button{all:unset;cursor:pointer;color:var(--fg);padding:0 2px}
+.kpi .sub{grid-column:1/-1;font-size:13px;color:var(--mut);margin-top:2px}
+.busy{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:60;font-size:22px;font-weight:600;letter-spacing:1px}
+.busy[hidden]{display:none}
+.busy div{padding:22px 30px;text-align:center}
+.busy small{display:block;font-size:15px;color:var(--mut);margin-top:6px;font-weight:500}
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:50}
 .modal[hidden]{display:none}
@@ -167,10 +179,12 @@ body.present .side{display:none}body.present .app{grid-template-columns:1fr}
 
   <main class="main">
     <div class="top">
+      <button class="btn up" id="upBtn" type="button">⬆ UPLOAD FOLLOW-UP</button>
+      <input type="file" id="upFile" accept="application/pdf,.pdf" hidden>
       <button class="btn menuBtn" id="menuBtn" type="button" aria-expanded="false">☰ TOOLS &amp; FILTERS</button>
       <div>
-        <h1>ALEX U-SECTION</h1>
-        <div class="meta"><span class="live"><i></i>LIVE</span><span>IR STATUS · BLOCKS 1–26 · ST 8+500 → 9+500</span><span id="rdate">—</span></div>
+        <h1>QUALITY DASHBOARD</h1>
+        <div class="meta"><span class="live" id="liveTag"><i></i>LIVE</span><span>ALEX U-SECTION · IR FOLLOW-UP · BLOCKS 1–26</span><span id="rdate">—</span><span class="src" id="srcTag" hidden></span></div>
       </div>
       <nav class="tabs" role="tablist">
         <button class="btn" type="button" data-go="overview">OVERVIEW</button>
@@ -181,10 +195,10 @@ body.present .side{display:none}body.present .app{grid-template-columns:1fr}
     </div>
 
     <div class="kpis">
-      <div class="pn kpi"><div class="lab"><svg class="gem" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="#1fe39a"/><path d="M2 9h20M8 3l4 18 4-18" stroke="#0b6" fill="none" opacity=".6"/></svg>COMPLETION</div><div class="val" id="kPct">—</div><svg id="sp0"></svg></div>
-      <div class="pn kpi"><div class="lab"><svg class="gem" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" fill="#2f6bff"/><path d="M12 2v20M3 7l9 5 9-5" stroke="#9bd" fill="none" opacity=".6"/></svg>DELIVERED</div><div class="val" id="kOk">—</div><svg id="sp1"></svg></div>
-      <div class="pn kpi"><div class="lab"><svg class="gem" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" fill="#8a3dff"/><path d="M12 2v20M3 7l9 5 9-5" stroke="#c9f" fill="none" opacity=".6"/></svg>WAITING</div><div class="val" id="kWait">—</div><svg id="sp2"></svg></div>
-      <div class="pn kpi"><div class="lab"><svg class="gem" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" fill="none" stroke="#ff6a3d" stroke-width="2.4"/><path d="M12 12l9-5M12 12v10M12 12L3 7" stroke="#ff6a3d" stroke-width="1.6"/></svg>NOT STARTED</div><div class="val" id="kNs">—</div><svg id="sp3"></svg></div>
+      <div class="pn kpi"><div class="lab"><svg class="gem" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="#1fe39a"/><path d="M2 9h20M8 3l4 18 4-18" stroke="#0b6" fill="none" opacity=".6"/></svg>OVERALL COMPLETION</div><div class="val" id="kPct">—</div><svg id="sp0"></svg><div class="sub" id="kPctSub">—</div></div>
+      <div class="pn kpi"><div class="lab"><svg class="gem" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" fill="#2f6bff"/><path d="M12 2v20M3 7l9 5 9-5" stroke="#9bd" fill="none" opacity=".6"/></svg>TOTAL IRs</div><div class="val" id="kOk">—</div><svg id="sp1"></svg><div class="sub" id="kIrSub">—</div></div>
+      <div class="pn kpi"><div class="lab"><svg class="gem" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" fill="#8a3dff"/><path d="M12 2v20M3 7l9 5 9-5" stroke="#c9f" fill="none" opacity=".6"/></svg>CLOSED IRs</div><div class="val" id="kWait">—</div><svg id="sp2"></svg><div class="sub" id="kClSub">—</div></div>
+      <div class="pn kpi"><div class="lab"><svg class="gem" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" fill="none" stroke="#ff6a3d" stroke-width="2.4"/><path d="M12 12l9-5M12 12v10M12 12L3 7" stroke="#ff6a3d" stroke-width="1.6"/></svg>WAITING IRs</div><div class="val" id="kNs">—</div><svg id="sp3"></svg><div class="sub" id="kWtSub">—</div></div>
     </div>
 
     <section class="tab show" id="tab-overview">
@@ -227,6 +241,7 @@ body.present .side{display:none}body.present .app{grid-template-columns:1fr}
   </div>
 </div>
 <div class="tip" id="tip" hidden></div>
+<div class="busy" id="busy" hidden><div class="pn"><span id="busyT">READING FOLLOW-UP…</span><small id="busyS"></small></div></div>
 
 <script>
 (function(){
@@ -284,7 +299,7 @@ $('#tWhats').onclick=()=>{const k=kpiOf(rows());const t=`Alex U-Section – IR s
 const F={stage:'',block:'',side:''};
 ['fStage','fBlock','fSide'].forEach(id=>$('#'+id).onchange=e=>{F[{fStage:'stage',fBlock:'block',fSide:'side'}[id]]=e.target.value;animate=true;drawAll();});
 $('#reset').onclick=()=>{F.stage=F.block=F.side='';$('#fStage').value='';$('#fBlock').value='';$('#fSide').value='';animate=true;drawAll();};
-$('#refresh').onclick=()=>load(true);
+$('#refresh').onclick=()=>{if(SRC==='file'){animate=true;drawAll();}else load(true);};
 function fillFilters(){const st=[...new Set(RAW.map(r=>r.section))];const s=$('#fStage');if(s.options.length)return;
   s.append(new Option('ALL',''),...st.map(x=>new Option((STAGE_EN[x]||x)+' · '+x,x)));
   const b=$('#fBlock');b.append(new Option('ALL',''),...d3.range(1,27).map(i=>new Option('BLOCK '+i,String(i))));}
@@ -307,8 +322,15 @@ function spark(id,vals,color){const svg=d3.select('#'+id);svg.selectAll('*').rem
 
 function countUp(el,v,dec){if(!animate||reduce){el.textContent=dec?v.toFixed(1)+'%':fmt(v);return;}d3.select(el).transition().duration(1000).tween('t',()=>{const i=d3.interpolateNumber(0,v);return t=>{el.textContent=dec?i(t).toFixed(1)+'%':fmt(Math.round(i(t)));};});}
 
-function drawKPIs(){const R=rows();const k=kpiOf(R);countUp($('#kPct'),k.pct,true);countUp($('#kOk'),k.ok);countUp($('#kWait'),k.w);countUp($('#kNs'),k.ns);
-  const B=byBlock();spark('sp0',B.map(d=>d.pct),'#1fe39a');spark('sp1',B.map(d=>d.ok),'#2f8bff');spark('sp2',B.map(d=>d.w),'#a35bff');spark('sp3',B.map(d=>d.ns),'#ff6a3d');}
+const irIds=s=>s?s.split('·').map(x=>x.trim()).filter(Boolean):[];
+function irOf(R){const all=new Set(),cl=new Set(),wt=new Set();R.forEach(r=>irIds(r.irs).forEach(i=>{all.add(i);if(r.status===ST.ok)cl.add(i);if(r.status===ST.wait)wt.add(i);}));wt.forEach(i=>cl.delete(i));return{all:all.size,cl:cl.size,wt:wt.size};}
+function drawKPIs(){const R=rows();const k=kpiOf(R);const ir=irOf(R);countUp($('#kPct'),k.pct,true);countUp($('#kOk'),ir.all);countUp($('#kWait'),ir.cl);countUp($('#kNs'),ir.wt);
+  $('#kPctSub').textContent=fmt(k.ok)+' of '+fmt(k.ap)+' items delivered · '+fmt(k.ns)+' not started';
+  $('#kIrSub').textContent='Unique IR numbers in the follow-up';
+  $('#kClSub').textContent=(ir.all?Math.round(ir.cl/ir.all*1000)/10:0)+'% of IRs closed';
+  $('#kWtSub').textContent=ir.wt?'Awaiting consultant reply':'Nothing pending';
+  const RB=rows({noBlock:true,blockwise:true});const per=f=>d3.range(1,27).map(b=>f(irOf(RB.filter(r=>r.block===b))));
+  const B=byBlock();spark('sp0',B.map(d=>d.pct),'#1fe39a');spark('sp1',per(x=>x.all),'#2f8bff');spark('sp2',per(x=>x.cl),'#a35bff');spark('sp3',per(x=>x.wt),'#ff6a3d');}
 
 function drawDonut(){const el=$('#donut');el.replaceChildren();const leg=$('#donutLeg');leg.replaceChildren();const R=rows();
   let parts,center,cap;
@@ -403,12 +425,23 @@ function drawAll(){if(!RAW)return;drawKPIs();drawTab();}
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(RAW){drawKPIs();drawTab();}},180);});
 
 /* ---------- data ---------- */
-async function load(force){try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();
-    if(force||j.generated_at!==META.generated_at){META=j;RAW=j.rows;$('#rdate').textContent='STATUS '+(j.report_date||'');fillFilters();animate=true;drawAll();}}
+let SRC='live';
+function useData(j,src){META=j;RAW=j.rows;SRC=src;$('#rdate').textContent='STATUS '+(j.report_date||'—');fillFilters();
+  const tag=$('#srcTag');tag.replaceChildren();if(src==='file'){tag.hidden=false;tag.className='src file';tag.append('FILE: '+(j.source||'uploaded PDF')+' ');const x=document.createElement('button');x.type='button';x.textContent='✕ back to live';x.onclick=()=>{try{localStorage.removeItem('usd-upload');}catch(e){}SRC='live';tag.hidden=true;load(true);};tag.appendChild(x);}else tag.hidden=true;
+  $('#liveTag').style.visibility=src==='file'?'hidden':'visible';animate=true;drawAll();}
+$('#upBtn').onclick=()=>$('#upFile').click();
+$('#upFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const busy=$('#busy');busy.hidden=false;$('#busyT').textContent='READING '+f.name.toUpperCase()+'…';$('#busyS').textContent='';
+  try{if(!window.parseFollowUp||!window.pdfjsLib)throw new Error('PDF reader did not load – check your internet connection');
+    const j=await parseFollowUp(f,(p,n)=>{$('#busyS').textContent='Page '+p+' of '+n;});
+    try{localStorage.setItem('usd-upload',JSON.stringify(j));}catch(err){}useData(j,'file');busy.hidden=true;}
+  catch(err){$('#busyT').textContent='COULD NOT READ THIS FILE';$('#busyS').textContent=String(err.message||err);setTimeout(()=>{busy.hidden=true;},4500);}};
+async function load(force){if(SRC==='file'&&!force)return;try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();
+    if(force||j.generated_at!==META.generated_at)useData(j,'live');}
   catch(e){if(!RAW){$('#tab-overview').querySelectorAll('.chart,.rank').forEach(c=>{c.replaceChildren();const d=document.createElement('div');d.className='err';d.textContent='Could not load data.json';c.appendChild(d);});}}}
 applyTheme();
 const h=location.hash.slice(1);go(['overview','blocks','activities','matrix'].includes(h)?h:'overview');
-load();setInterval(load,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
+let saved=null;try{saved=JSON.parse(localStorage.getItem('usd-upload')||'null');}catch(e){}
+if(saved&&saved.rows)useData(saved,'file');else load();setInterval(()=>load(),5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
 })();
 </script>
 </body>

@@ -106,7 +106,7 @@ with pdfplumber.open(src) as pdf:
 rows = []; counts = {}
 for n in sorted(raw):
     for b,(t,rgb) in enumerate(raw[n]):
-        irs = ['IR-'+x for x in re.findall(r'US-\s*(\d+)', t)]
+        irs = list(dict.fromkeys('IR-'+x for x in re.findall(r'US-\s*(\d+)', t)))
         if 'WAITING' in t: s = 'Waiting'
         elif 'N/A' in t or near(rgb,(244,177,131)) or near(rgb,(0,0,0)) or near(rgb,(64,64,64)): s = 'N/A'
         elif near(rgb,(146,208,80)): s = 'Delivered'
