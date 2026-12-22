@@ -23,7 +23,8 @@ async function rectsOf(page,H){
 
 function buildRows(raw,report,file){const rows=[];Object.keys(raw).map(Number).sort((a,b)=>a-b).forEach(n=>{raw[n].forEach((c,b)=>{const t=c.t,rgb=c.rgb;
       const irs=[...new Set([...t.matchAll(/US-\s*(\d+)/g)].map(m=>'IR-'+m[1]))];let s;
-      if(t.includes('WAITING'))s='Waiting';else if(t.includes('N/A')||near(rgb,[244,177,131])||near(rgb,[0,0,0])||near(rgb,[64,64,64]))s='N/A';
+      const tagged=[...t.matchAll(/US-\s*\d+\s*(CLOSED|WAITING)?/g)].map(m=>m[1]);const someClosed=tagged.some(x=>x!=='WAITING')&&near(rgb,[146,208,80]);
+      if(t.includes('WAITING')&&!someClosed)s='Waiting';else if(t.includes('N/A')||near(rgb,[244,177,131])||near(rgb,[0,0,0])||near(rgb,[64,64,64]))s='N/A';
       else if(near(rgb,[146,208,80]))s='Delivered';else if(near(rgb,[255,255,0]))s='Waiting';else s='Not started';
       const joint=n>=76&&n<=81;const loc=joint?(b<25?`فاصل ${b+1}/${b+2}`:'فاصل 26/أبناء سيناء'):`Block ${b+1}`;const nm=NAMES[n];
       rows.push({act:n,activity:nm?nm[0]:'نشاط '+n,section:nm?nm[1]:SEC(n),block:b+1,location:loc,station:stn(STARTS[b])+' – '+stn(STARTS[b+1]),length_m:LENS[b],status:s,irs:irs.join(' · '),note:t.includes('not in log')?'CLOSED (IR No. not in log)':''});});});

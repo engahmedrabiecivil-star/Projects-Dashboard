@@ -28,18 +28,19 @@ jobs:
       - name: Read the newest follow-up (PDF or Excel)
         run: |
           latest=""; best=0
-          for f in input/*.pdf input/*.xlsx; do
+          for f in input/*[Ff]ollow*.pdf input/*[Ff]ollow*.xlsx; do
             [ -e "$f" ] || continue
             t=$(git log -1 --format=%ct -- "$f"); t=${t:-0}
             if [ "$t" -ge "$best" ]; then best=$t; latest=$f; fi
           done
           echo "Using $latest"
-          python3 tools/parse_followup.py "$latest" data.json
+          log=$(ls input/IR_Log*.xlsx 2>/dev/null | head -1)
+          python3 tools/parse_followup.py "$latest" data.json "$log"
 
       - name: Commit data.json
         run: |
           git config user.name "dashboard-bot"
           git config user.email "dashboard-bot@users.noreply.github.com"
           git add data.json
-          git diff --cached --quiet || git commit -m "Update dashboard data from latest follow-up PDF"
+          git diff --cached --quiet || git commit -m "Update dashboard data from latest follow-up"
           git push

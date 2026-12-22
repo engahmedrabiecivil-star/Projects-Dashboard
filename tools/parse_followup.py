@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Reads the U-Section Follow-up PDF (IR status per activity x Block 1-26) and writes data.json for the dashboard.
-Usage: python3 parse_followup.py input.pdf output.json
+Usage: python3 parse_followup.py follow-up.(pdf|xlsx) output.json [IR_Log.xlsx]
 Cell colour decides the status: green = Delivered, white = Not started, orange/black = N/A; the word WAITING = Waiting."""
 import json, re, sys, subprocess, tempfile, os, datetime
 import pdfplumber
@@ -146,7 +146,9 @@ rows = []; counts = {}
 for n in sorted(raw):
     for b,(t,rgb) in enumerate(raw[n]):
         irs = list(dict.fromkeys('IR-'+x for x in re.findall(r'US-\s*(\d+)', t)))
-        if 'WAITING' in t: s = 'Waiting'
+        tagged = re.findall(r'US-\s*\d+\s*(CLOSED|WAITING)?', t)
+        some_closed = any(x != 'WAITING' for x in tagged) and near(rgb,(146,208,80))
+        if 'WAITING' in t and not some_closed: s = 'Waiting'
         elif 'N/A' in t or near(rgb,(244,177,131)) or near(rgb,(0,0,0)) or near(rgb,(64,64,64)): s = 'N/A'
         elif near(rgb,(146,208,80)): s = 'Delivered'
         elif near(rgb,(255,255,0)): s = 'Waiting'
@@ -158,7 +160,26 @@ for n in sorted(raw):
                      'irs':' · '.join(irs),'note':'CLOSED (IR No. not in log)' if 'not in log' in t else ''})
         counts[s] = counts.get(s,0)+1
 
+ir_log = None
+if len(sys.argv) > 3 and os.path.exists(sys.argv[3]):
+    import openpyxl
+    lw = openpyxl.load_workbook(sys.argv[3], data_only=True)['Mailing']
+    nums = {}; entries = 0; last_date = None
+    for r in range(2, lw.max_row+1):
+        v = lw.cell(r,1).value
+        if not v: continue
+        m = re.search(r'US-\s*(\d+)', str(v))
+        if not m: continue
+        st = str(lw.cell(r,15).value or '').strip().upper()
+        if not st: continue                     # numbers reserved with no description/status
+        entries += 1
+        n = int(m.group(1)); s = nums.setdefault(n, set()); s.add(st)
+        d = lw.cell(r,12).value
+        if hasattr(d, 'strftime') and (last_date is None or d > last_date): last_date = d
+    waiting = sum(1 for s in nums.values() if 'WAITING' in s)
+    ir_log = {'irs': len(nums), 'entries': entries, 'closed': len(nums) - waiting, 'waiting': waiting,
+              'last_submitted': last_date.strftime('%d/%m/%Y') if last_date else None, 'source': os.path.basename(sys.argv[3])}
 out = {'report_date': report_date, 'generated_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-       'source': os.path.basename(src), 'rows': rows}
+       'source': os.path.basename(src), 'ir_log': ir_log, 'rows': rows}
 json.dump(out, open(dst,'w'), ensure_ascii=False, separators=(',',':'))
 print(report_date, len(rows), counts)
