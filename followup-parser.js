@@ -21,7 +21,35 @@ async function rectsOf(page,H){
         else if(op===O.moveTo||op===O.lineTo)k+=2;else if(op===O.curveTo)k+=6;else if(op===O.curveTo2||op===O.curveTo3)k+=4;}}}
   return out;}
 
+function buildRows(raw,report,file){const rows=[];Object.keys(raw).map(Number).sort((a,b)=>a-b).forEach(n=>{raw[n].forEach((c,b)=>{const t=c.t,rgb=c.rgb;
+      const irs=[...new Set([...t.matchAll(/US-\s*(\d+)/g)].map(m=>'IR-'+m[1]))];let s;
+      if(t.includes('WAITING'))s='Waiting';else if(t.includes('N/A')||near(rgb,[244,177,131])||near(rgb,[0,0,0])||near(rgb,[64,64,64]))s='N/A';
+      else if(near(rgb,[146,208,80]))s='Delivered';else if(near(rgb,[255,255,0]))s='Waiting';else s='Not started';
+      const joint=n>=76&&n<=81;const loc=joint?(b<25?`فاصل ${b+1}/${b+2}`:'فاصل 26/أبناء سيناء'):`Block ${b+1}`;const nm=NAMES[n];
+      rows.push({act:n,activity:nm?nm[0]:'نشاط '+n,section:nm?nm[1]:SEC(n),block:b+1,location:loc,station:stn(STARTS[b])+' – '+stn(STARTS[b+1]),length_m:LENS[b],status:s,irs:irs.join(' · '),note:t.includes('not in log')?'CLOSED (IR No. not in log)':''});});});
+  if(!rows.length)throw new Error('No activity rows found – is this the U-Section Follow-up?');
+  return {report_date:report,generated_at:new Date().toISOString(),source:file.name,rows};}
+
+/* Excel follow-up: every sheet with a "Block no" header; rows with a number in A and an activity in B.
+   Numbering that restarts on a later sheet continues after the previous one; out-of-sequence rows are skipped. */
+async function parseXlsx(file,onStep){
+  if(!window.ExcelJS)throw new Error('Excel reader did not load – check your internet connection');
+  const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());const raw={};const dates=[];let last=0;
+  const txt=v=>{if(v==null)return'';if(typeof v==='object'){if(v.richText)return v.richText.map(x=>x.text).join('');if(v.text)return String(v.text);if(v.result!=null)return String(v.result);return'';}return String(v);};
+  wb.worksheets.forEach((ws,si)=>{onStep&&onStep(si+1,wb.worksheets.length);dates.push(...(txt(ws.getCell(1,1).value).match(/\d{1,2}\/\d{1,2}\/\d{4}/g)||[]));
+    let hasBlock=false;for(let r=1;r<=12&&!hasBlock;r++)for(let c=1;c<=28;c++)if(/Block no/.test(txt(ws.getCell(r,c).value))){hasBlock=true;break;}
+    if(!hasBlock)return;let offset=null,prev=null;
+    for(let r=1;r<=ws.rowCount;r++){const a=ws.getCell(r,1).value,b=txt(ws.getCell(r,2).value);if(typeof a!=='number'||!b.trim())continue;
+      if(offset===null)offset=a<=last?last:0;const n=a+offset;if(prev!==null&&n!==prev+1)continue;prev=n;last=Math.max(last,n);const cells=[];
+      for(let c=3;c<=28;c++){const cl=ws.getCell(r,c);const f=cl.fill;let rgb=[255,255,255];
+        if(f&&f.type==='pattern'&&f.pattern&&f.pattern!=='none'&&f.fgColor){const fg=f.fgColor;
+          if(fg.argb&&fg.argb!=='00000000'){const h=fg.argb.slice(-6);rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));}else if(fg.theme===1)rgb=[0,0,0];}
+        cells.push({t:txt(cl.value).replace(/\n/g,' '),rgb});}
+      raw[n]=cells;}});
+  return buildRows(raw,dates.length?dates[dates.length-1]:null,file);}
+
 async function parseFollowUp(file,onStep){
+  if(/\.xls[xm]$/i.test(file.name))return parseXlsx(file,onStep);
   const buf=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:buf}).promise;const raw={};let report=null;const S=2;
   for(let p=1;p<=pdf.numPages;p++){onStep&&onStep(p,pdf.numPages);const page=await pdf.getPage(p);const vp=page.getViewport({scale:1});const H=vp.height;
     const tc=await page.getTextContent();
@@ -41,13 +69,6 @@ async function parseFollowUp(file,onStep){
       for(let c=0;c<26;c++){const inC=items.filter(t=>{const xm=(t.x0+t.x1)/2,ym=(t.top+t.bot)/2;return xm>=cx[c]&&xm<cx[c+1]&&ym>=top&&ym<bot;}).sort((a,b)=>a.top-b.top||a.x0-b.x0);
         const d=ctx.getImageData(Math.floor((cx[c]+2.5)*S),Math.floor((top+2.5)*S),1,1).data;cells.push({t:inC.map(t=>t.s).join(' '),rgb:[d[0],d[1],d[2]]});}
       raw[n]=cells;}}
-  const rows=[];Object.keys(raw).map(Number).sort((a,b)=>a-b).forEach(n=>{raw[n].forEach((c,b)=>{const t=c.t,rgb=c.rgb;
-      const irs=[...t.matchAll(/US-\s*(\d+)/g)].map(m=>'IR-'+m[1]);let s;
-      if(t.includes('WAITING'))s='Waiting';else if(t.includes('N/A')||near(rgb,[244,177,131])||near(rgb,[0,0,0])||near(rgb,[64,64,64]))s='N/A';
-      else if(near(rgb,[146,208,80]))s='Delivered';else if(near(rgb,[255,255,0]))s='Waiting';else s='Not started';
-      const joint=n>=76&&n<=81;const loc=joint?(b<25?`فاصل ${b+1}/${b+2}`:'فاصل 26/أبناء سيناء'):`Block ${b+1}`;const nm=NAMES[n];
-      rows.push({act:n,activity:nm?nm[0]:'نشاط '+n,section:nm?nm[1]:SEC(n),block:b+1,location:loc,station:stn(STARTS[b])+' – '+stn(STARTS[b+1]),length_m:LENS[b],status:s,irs:irs.join(' · '),note:t.includes('not in log')?'CLOSED (IR No. not in log)':''});});});
-  if(!rows.length)throw new Error('No activity rows found – is this the U-Section Follow-up PDF?');
-  return {report_date:report,generated_at:new Date().toISOString(),source:file.name,rows};}
+  return buildRows(raw,report,file);}
 window.parseFollowUp=parseFollowUp;
 })();

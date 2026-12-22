@@ -75,33 +75,72 @@ stn=lambda m: f'{m//1000}+{m%1000:03d}'
 
 def near(c, ref, tol=40): return sum(abs(a-b) for a,b in zip(c,ref)) <= tol
 
-tmp = tempfile.mkdtemp()
-subprocess.run(['pdftoppm','-r',str(DPI),'-png',src,os.path.join(tmp,'p')], check=True)
-pngs = sorted(f for f in os.listdir(tmp) if f.endswith('.png'))
-
-raw = {}; report_date = None
-with pdfplumber.open(src) as pdf:
-    for pi, pg in enumerate(pdf.pages):
-        txt = pg.extract_text() or ''
-        m = re.search(r'IR Status\s*\S?\s*\(?(\d{1,2}/\d{1,2}/\d{4})', txt)
-        if m and not report_date: report_date = m.group(1)
-        im = Image.open(os.path.join(tmp, pngs[pi])).convert('RGB')
-        xs = sorted(set(round(r['x0'],1) for r in pg.rects if r['width']<2))
-        ys = sorted(set(round(r['top'],1) for r in pg.rects if r['height']<2))
-        ws = pg.extract_words()
-        bx = min(w['x0'] for w in ws if w['text']=='Block')
-        cx = [x for x in xs if x >= bx-15][:27]
-        if len(cx) != 27: sys.exit(f'page {pi+1}: expected 27 column lines, found {len(cx)}')
-        nums = [w for w in ws if re.fullmatch(r'\d{1,2}', w['text']) and xs[0]-1 <= w['x0'] and w['x1'] <= xs[1]+1]  # the row-number column only
-        for w in nums:
-            n = int(w['text']); mid = (w['top']+w['bottom'])/2
-            top = max(y for y in ys if y <= mid); bot = min(y for y in ys if y > mid)
+def from_xlsx(path):
+    """Read the Follow-up workbook: every sheet with a 'Block no' header; rows with a number in A and an activity in B.
+    Numbering that restarts on a later sheet continues after the previous sheet; out-of-sequence rows are skipped."""
+    import openpyxl
+    wb = openpyxl.load_workbook(path)
+    out = {}; dates = []; last = 0
+    for ws in wb.worksheets:
+        t1 = str(ws['A1'].value or '')
+        dates += re.findall(r'\d{1,2}/\d{1,2}/\d{4}', t1)
+        if not any('Block no' in str(c.value or '') for row in ws.iter_rows(max_row=12) for c in row): continue
+        offset = None; prev = None
+        for r in range(1, ws.max_row+1):
+            a, b = ws.cell(r,1).value, ws.cell(r,2).value
+            if not isinstance(a, (int, float)) or not b: continue
+            a = int(a)
+            if offset is None: offset = last if a <= last else 0
+            n = a + offset
+            if prev is not None and n != prev + 1: continue
+            prev = n; last = max(last, n)
             cells = []
-            for c in range(26):
-                t = (pg.crop((cx[c],top,cx[c+1],bot)).extract_text() or '').replace('\n',' ')
-                px = im.getpixel((int((cx[c]+2.5)*S), int((top+2.5)*S)))
-                cells.append((t, px))
-            raw.setdefault(n, cells)
+            for c in range(3, 29):
+                cl = ws.cell(r, c); v = str(cl.value or '').replace('\n', ' ')
+                fg = cl.fill.fgColor if cl.fill and cl.fill.patternType else None
+                if fg is None: rgb = (255,255,255)
+                elif fg.type == 'rgb' and isinstance(fg.rgb, str) and fg.rgb not in ('00000000',):
+                    h = fg.rgb[-6:]; rgb = tuple(int(h[i:i+2],16) for i in (0,2,4))
+                elif fg.type == 'theme' and fg.theme == 1: rgb = (0,0,0)
+                else: rgb = (255,255,255)
+                cells.append((v, rgb))
+            out[n] = cells
+    return out, (dates[-1] if dates else None)
+
+if src.lower().endswith(('.xlsx', '.xlsm')):
+    raw, report_date = from_xlsx(src)
+else:
+    raw, report_date = None, None
+
+tmp = tempfile.mkdtemp()
+if raw is None:
+    raw = {}
+    subprocess.run(['pdftoppm','-r',str(DPI),'-png',src,os.path.join(tmp,'p')], check=True)
+    pngs = sorted(f for f in os.listdir(tmp) if f.endswith('.png'))
+
+    with pdfplumber.open(src) as pdf:
+        for pi, pg in enumerate(pdf.pages):
+            txt = pg.extract_text() or ''
+            m = re.search(r'IR Status\s*\S?\s*\(?(\d{1,2}/\d{1,2}/\d{4})', txt)
+            if m and not report_date: report_date = m.group(1)
+            im = Image.open(os.path.join(tmp, pngs[pi])).convert('RGB')
+            xs = sorted(set(round(r['x0'],1) for r in pg.rects if r['width']<2))
+            ys = sorted(set(round(r['top'],1) for r in pg.rects if r['height']<2))
+            ws = pg.extract_words()
+            bx = min(w['x0'] for w in ws if w['text']=='Block')
+            cx = [x for x in xs if x >= bx-15][:27]
+            if len(cx) != 27: sys.exit(f'page {pi+1}: expected 27 column lines, found {len(cx)}')
+            nums = [w for w in ws if re.fullmatch(r'\d{1,2}', w['text']) and xs[0]-1 <= w['x0'] and w['x1'] <= xs[1]+1]  # the row-number column only
+            for w in nums:
+                n = int(w['text']); mid = (w['top']+w['bottom'])/2
+                top = max(y for y in ys if y <= mid); bot = min(y for y in ys if y > mid)
+                cells = []
+                for c in range(26):
+                    t = (pg.crop((cx[c],top,cx[c+1],bot)).extract_text() or '').replace('\n',' ')
+                    px = im.getpixel((int((cx[c]+2.5)*S), int((top+2.5)*S)))
+                    cells.append((t, px))
+                raw.setdefault(n, cells)
+
 
 rows = []; counts = {}
 for n in sorted(raw):

@@ -9,6 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';</script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="followup-parser.js"></script>
 <style>
 :root{--acc:#19f0a0;--acc2:#0b7bd8;--bg:#03070f;--bg2:#08111f;--panel:#0a1322;--panel2:#0d1a2e;--fg:#eaf2ff;--mut:#8394b2;--line:rgba(140,170,220,.14);
@@ -189,7 +190,7 @@ body.present .side{display:none}body.present .app{grid-template-columns:1fr}
   <main class="main">
     <div class="top">
       <button class="btn up" id="upBtn" type="button">⬆ UPLOAD FOLLOW-UP</button>
-      <input type="file" id="upFile" accept="application/pdf,.pdf" hidden>
+      <input type="file" id="upFile" accept=".pdf,.xlsx,.xlsm,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <button class="btn menuBtn" id="menuBtn" type="button" aria-expanded="false">☰ TOOLS &amp; FILTERS</button>
       <div>
         <h1>QUALITY DASHBOARD</h1>
@@ -457,7 +458,7 @@ function useData(j,src){META=j;RAW=j.rows;SRC=src;$('#rdate').textContent='STATU
   $('#liveTag').style.visibility=src==='file'?'hidden':'visible';animate=true;drawAll();}
 $('#upBtn').onclick=()=>$('#upFile').click();
 $('#upFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const busy=$('#busy');busy.hidden=false;$('#busyT').textContent='READING '+f.name.toUpperCase()+'…';$('#busyS').textContent='';
-  try{if(!window.parseFollowUp||!window.pdfjsLib)throw new Error('PDF reader did not load – check your internet connection');
+  try{if(!window.parseFollowUp||!window.pdfjsLib)throw new Error('File reader did not load – check your internet connection');
     const j=await parseFollowUp(f,(p,n)=>{$('#busyS').textContent='Page '+p+' of '+n;});
     try{localStorage.setItem('usd-upload',JSON.stringify(j));}catch(err){}useData(j,'file');busy.hidden=true;}
   catch(err){$('#busyT').textContent='COULD NOT READ THIS FILE';$('#busyS').textContent=String(err.message||err);setTimeout(()=>{busy.hidden=true;},4500);}};
