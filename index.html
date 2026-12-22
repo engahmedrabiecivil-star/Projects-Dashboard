@@ -214,7 +214,7 @@ body.present .side{display:none}body.present .app{grid-template-columns:1fr}
     <section class="tab show" id="tab-overview">
       <div class="pn" id="stagesCard"><div class="ttl">STAGE COMPLETION · EACH STAGE AGAINST ITS OWN WORK <span style="font-size:13px;color:var(--mut);letter-spacing:0;text-transform:none">(waiting IRs counted as executed)</span></div><div class="stages" id="stages"></div></div>
       <div class="grid2">
-        <div class="pn"><div class="ttl" id="donutTtl">DELIVERED SHARE</div>
+        <div class="pn"><div class="ttl" id="donutTtl">REMAINING WORK BY STAGE</div>
           <div class="donutWrap chart"><div id="donut" style="min-height:300px"></div><div class="leg" id="donutLeg"></div></div></div>
         <div class="pn"><div class="ttl">BLOCK RANKING</div><div class="rank" id="rank"></div></div>
       </div>
@@ -345,8 +345,8 @@ function drawKPIs(){const R=rows();const k=kpiOf(R);const ir=irOf(R);countUp($('
 
 function drawDonut(){const el=$('#donut');el.replaceChildren();const leg=$('#donutLeg');leg.replaceChildren();const R=rows();
   let parts,center,cap;
-  if(!F.stage){$('#donutTtl').textContent='DELIVERED SHARE BY STAGE';const ok=R.filter(r=>r.status===ST.ok);const g=d3.rollups(ok,v=>v.length,r=>r.section);const order=[...new Set(RAW.map(r=>r.section))];
-    parts=order.map((s,i)=>({k:STAGE_EN[s]||s,ar:s,v:(g.find(x=>x[0]===s)||[0,0])[1],c:SEG[i%5]})).filter(d=>d.v>0);center=fmt(ok.length);cap='DELIVERED';}
+  if(!F.stage){$('#donutTtl').textContent='REMAINING WORK BY STAGE';const ns=R.filter(r=>r.status===ST.ns);const g=d3.rollups(ns,v=>v.length,r=>r.section);const order=[...new Set(RAW.map(r=>r.section))];
+    parts=order.map((s,i)=>({k:STAGE_EN[s]||s,ar:s,v:(g.find(x=>x[0]===s)||[0,0])[1],c:SEG[i%5]})).filter(d=>d.v>0);center=fmt(ns.length);cap='ITEMS LEFT';}
   else{$('#donutTtl').textContent='STATUS SHARE · '+(STAGE_EN[F.stage]||'');const k=kpiOf(R);parts=[{k:'DELIVERED',v:k.ok,c:'#1fe39a'},{k:'WAITING',v:k.w,c:'#ffd23f'},{k:'NOT STARTED',v:k.ns,c:'#2f6bff'},{k:'N/A',v:k.na,c:'#ff6a3d'}].filter(d=>d.v>0);center=k.pct+'%';cap='COMPLETION';}
   const tot=d3.sum(parts,d=>d.v)||1;const S=Math.min(el.clientWidth||300,320),R0=S/2-18;
   const svg=d3.select(el).append('svg').attr('width',S).attr('height',S).attr('role','img').attr('aria-label',parts.map(p=>p.k+' '+Math.round(p.v/tot*100)+'%').join(', ')).style('display','block').style('margin','auto');
@@ -356,13 +356,14 @@ function drawDonut(){const el=$('#donut');el.replaceChildren();const leg=$('#don
   for(let i=0;i<90;i++){const a=i/90*2*Math.PI;g.append('line').attr('x1',Math.sin(a)*(R0+6)).attr('y1',-Math.cos(a)*(R0+6)).attr('x2',Math.sin(a)*(R0+(i%5?10:14))).attr('y2',-Math.cos(a)*(R0+(i%5?10:14))).style('stroke','var(--acc)').style('opacity',.45);}
   const arc=d3.arc().innerRadius(R0*.6).outerRadius(R0);const pie=d3.pie().value(d=>d.v).sort(null).padAngle(.008);
   const paths=g.selectAll('path.s').data(pie(parts)).join('path').attr('class','s').style('fill',(d,i)=>`url(#dg${i})`).style('stroke','rgba(0,0,0,.35)')
-    .on('mousemove',(ev,d)=>showTip(ev,[[d.data.k,''],['',fmt(d.data.v)+' ('+(d.data.v/tot*100).toFixed(1)+'%)'],['',d.data.ar||'']])).on('mouseleave',hideTip);
+    .on('mousemove',(ev,d)=>showTip(ev,[[d.data.k,''],['',fmt(d.data.v)+' items ('+(d.data.v/tot*100).toFixed(1)+'%)'],['',d.data.ar||'']])).on('mouseleave',hideTip);
   if(animate&&!reduce)paths.transition().duration(1100).attrTween('d',d=>{const i=d3.interpolate({startAngle:0,endAngle:0},d);return t=>arc(i(t));});else paths.attr('d',arc);
   g.append('circle').attr('r',R0*.57).style('fill',document.body.classList.contains('day')?'#f3f6fb':'url(#dcore)').style('stroke','var(--acc)').style('stroke-opacity',.35).style('filter','drop-shadow(0 0 10px rgba(0,0,0,.6))');
   g.append('text').attr('text-anchor','middle').attr('dy','.18em').style('font-size',Math.round(R0*.34)+'px').style('font-weight',700).style('fill','var(--fg)').text(center);
   g.append('text').attr('text-anchor','middle').attr('y',R0*.3).style('font-size','13px').style('letter-spacing','2px').text(cap);
   g.selectAll('text.p').data(pie(parts).filter(d=>d.endAngle-d.startAngle>.28)).join('text').attr('class','p').attr('transform',d=>`translate(${d3.arc().innerRadius(R0*.8).outerRadius(R0*.8).centroid(d)})`).attr('text-anchor','middle').attr('dy','.35em').style('fill','#fff').style('font-size','17px').style('font-weight',700).text(d=>Math.round(d.data.v/tot*100)+'%');
-  parts.forEach(p=>{const r=document.createElement('div');const i=document.createElement('i');i.style.background=p.c;const n=document.createElement('span');n.textContent=p.k;const v=document.createElement('span');v.textContent=(p.v/tot*100).toFixed(1)+'%';r.append(i,n,v);leg.appendChild(r);});}
+  parts.forEach(p=>{const r=document.createElement('div');const i=document.createElement('i');i.style.background=p.c;const n=document.createElement('span');n.textContent=p.k;const v=document.createElement('span');v.textContent=fmt(p.v)+' · '+(p.v/tot*100).toFixed(1)+'%';r.append(i,n,v);leg.appendChild(r);});
+  if(!parts.length){const d=document.createElement('div');d.textContent='Nothing remaining';leg.appendChild(d);}}
 
 function drawStages(){const el=$('#stages');el.replaceChildren();const R=RAW.filter(r=>(!F.block||r.block===+F.block)&&(!F.side||r.activity.includes(F.side)));
   const order=[...new Set(RAW.map(r=>r.section))];const cards=order.map((s,i)=>({k:STAGE_EN[s]||s,ar:s,c:SEG[i%5],...kpiOf(R.filter(r=>r.section===s))})).filter(d=>d.tot);
